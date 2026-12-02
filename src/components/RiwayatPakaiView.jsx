@@ -1,23 +1,29 @@
-import React, { useState } from 'react';
-import { Search, Edit3, Sprout, Calendar, ArrowRight } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Search, Edit3, Sprout, Calendar } from 'lucide-react';
 import ModalEditTransaksi from './ModalEditTransaksi';
+import { formatLuasHa, formatRupiah } from './lahan/lahanHelpers';
 
-export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }) {
+export default function RiwayatPakaiView({
+  riwayatPakai = [],
+  periodeTanamList = [],
+  onRefresh,
+  onNavigate,
+}) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedItemForEdit, setSelectedItemForEdit] = useState(null);
 
-  const formatRupiah = (val) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
-  };
-
-  const filtered = riwayatPakai.filter(item => {
-    return (
-      item.no_pemakaian?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.nama_lahan?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.jenis_tanaman?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.pupuk?.nama_lengkap?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return riwayatPakai;
+    return riwayatPakai.filter(
+      (item) =>
+        item.no_pemakaian?.toLowerCase().includes(q) ||
+        item.kode_blok?.toLowerCase().includes(q) ||
+        item.nama_lahan?.toLowerCase().includes(q) ||
+        item.jenis_tanaman?.toLowerCase().includes(q) ||
+        item.pupuk?.nama_lengkap?.toLowerCase().includes(q)
     );
-  });
+  }, [riwayatPakai, searchTerm]);
 
   return (
     <div className="space-y-6">
@@ -27,9 +33,12 @@ export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Sprout className="w-4 h-4 text-emerald-700" /> Riwayat Pemakaian Pupuk di Lahan (Distribusi Lapangan)
           </h3>
-          <p className="text-xs text-slate-500">Mencatat aplikasi pupuk per lahan, varietas komoditas, catatan cuaca, dan efisiensi biaya per hektar.</p>
+          <p className="text-xs text-slate-500">
+            Mencatat aplikasi pupuk per lahan, varietas komoditas, catatan cuaca, dan efisiensi biaya per hektar.
+          </p>
         </div>
         <button
+          type="button"
           onClick={() => onNavigate('pemakaian')}
           className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
         >
@@ -37,14 +46,15 @@ export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }
         </button>
       </div>
 
-      {/* Tabel Riwayat Pemakaian (Sesuai Desain Figma Desktop - 6) */}
+      {/* Tabel Riwayat Pemakaian */}
       <div className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-2xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-200/60 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 bg-white/40">
           <div className="relative w-full md:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Cari lahan, tanaman, pupuk..."
+              aria-label="Cari riwayat pemakaian"
+              placeholder="Cari blok, lahan, tanaman, pupuk..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-inner"
@@ -63,7 +73,7 @@ export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }
                 <th className="py-3.5 px-4">LAHAN & LUAS</th>
                 <th className="py-3.5 px-4">KOMODITAS TANAMAN</th>
                 <th className="py-3.5 px-4">PUPUK YANG DIPAKAI</th>
-                <th className="py-3.5 px-4 text-right">JUMLAH (KG)</th>
+                <th className="py-3.5 px-4 text-right">JUMLAH PAKAI</th>
                 <th className="py-3.5 px-6 text-right">BIAYA PER HEKTAR</th>
                 <th className="py-3.5 px-4">CATATAN CUACA / UMUR</th>
                 <th className="py-3.5 px-4 text-center">AKSI</th>
@@ -77,66 +87,86 @@ export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }
                   </td>
                 </tr>
               ) : (
-                filtered.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/60 transition">
-                    <td className="py-4 px-6">
-                      <p className="font-mono font-bold text-slate-900 text-xs">{item.no_pemakaian}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" /> {item.tanggal_pemupukan}
-                      </p>
-                    </td>
-
-                    <td className="py-4 px-4">
-                      <p className="font-bold text-slate-900">{item.nama_lahan}</p>
-                      <p className="text-xs text-slate-500 font-medium">
-                        {item.luas_lahan_ha ? `${item.luas_lahan_ha} Ha` : <span className="text-slate-400 italic">Non-lahan</span>}
-                      </p>
-                    </td>
-
-                    <td className="py-4 px-4 text-xs font-semibold text-slate-700">
-                      {item.jenis_tanaman}
-                    </td>
-
-                    <td className="py-4 px-4 font-semibold text-slate-800 text-xs">
-                      {item.pupuk?.nama_lengkap}
-                    </td>
-
-                    <td className="py-4 px-4 text-right font-extrabold text-slate-900">
-                      {Number(item.jumlah_pakai_kg).toLocaleString('id-ID')} <span className="text-xs font-normal text-slate-500">kg</span>
-                    </td>
-
-                    <td className="py-4 px-6 text-right font-mono font-bold text-emerald-800 text-xs">
-                      {item.biaya_per_ha ? (
-                        formatRupiah(item.biaya_per_ha)
-                      ) : (
-                        <span className="text-slate-400 font-normal italic">-</span>
-                      )}
-                      <p className="text-[10px] text-slate-400 font-normal">
-                        Total: {formatRupiah(item.total_biaya)}
-                      </p>
-                    </td>
-
-                    <td className="py-4 px-4 text-xs text-slate-500 max-w-xs">
-                      <p className="line-clamp-2">{item.keterangan || '-'}</p>
-                      {item.alasan_koreksi && (
-                        <p className="text-[10px] text-amber-700 bg-amber-50 p-1 rounded border border-amber-200 mt-1">
-                          Koreksi: {item.alasan_koreksi}
+                filtered.map((item) => {
+                  const unit = item.satuan_pupuk || item.pupuk?.satuan_standar || 'kg';
+                  const hasBiayaPerHa = item.biaya_per_ha !== null && item.biaya_per_ha !== undefined;
+                  return (
+                    <tr key={item.id} className="hover:bg-white/60 transition">
+                      <td className="py-4 px-6">
+                        <p className="font-mono font-bold text-slate-900 text-xs">{item.no_pemakaian}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                          <Calendar className="w-3 h-3" /> {item.tanggal_pemupukan}
                         </p>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Tombol Aksi */}
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        onClick={() => setSelectedItemForEdit(item)}
-                        className="p-2 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 border border-slate-200/60 shadow-xs transition"
-                        title="Koreksi / Edit Data Pemakaian"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                      <td className="py-4 px-4">
+                        <p className="font-bold text-slate-900 text-xs">
+                          {item.kode_blok ? `${item.kode_blok} — ` : ''}
+                          {item.nama_lahan}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 font-medium">
+                          <span>
+                            {item.luas_lahan_ha !== null && item.luas_lahan_ha !== undefined ? (
+                              formatLuasHa(item.luas_lahan_ha)
+                            ) : (
+                              <span className="text-slate-400 italic">Non-lahan</span>
+                            )}
+                          </span>
+                          {item.status_periode_tanam === 'Panen' && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                              Panen
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-4 text-xs font-semibold text-slate-700">
+                        {item.jenis_tanaman}
+                      </td>
+
+                      <td className="py-4 px-4 font-semibold text-slate-800 text-xs">
+                        {item.pupuk?.nama_lengkap || item.nama_pupuk_lengkap}
+                      </td>
+
+                      <td className="py-4 px-4 text-right font-extrabold text-slate-900">
+                        {Number(item.jumlah_pakai_kg).toLocaleString('id-ID')}{' '}
+                        <span className="text-xs font-normal text-slate-500">{unit}</span>
+                      </td>
+
+                      <td className="py-4 px-6 text-right font-mono font-bold text-emerald-800 text-xs">
+                        {hasBiayaPerHa ? (
+                          formatRupiah(item.biaya_per_ha)
+                        ) : (
+                          <span className="text-slate-400 font-normal italic">Non-lahan</span>
+                        )}
+                        <p className="text-[10px] text-slate-400 font-normal">
+                          Total: {formatRupiah(item.total_biaya)}
+                        </p>
+                      </td>
+
+                      <td className="py-4 px-4 text-xs text-slate-500 max-w-xs">
+                        <p className="line-clamp-2">{item.keterangan || '-'}</p>
+                        {item.alasan_koreksi && (
+                          <p className="text-[10px] text-amber-700 bg-amber-50 p-1 rounded border border-amber-200 mt-1">
+                            Koreksi: {item.alasan_koreksi}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="py-4 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedItemForEdit(item)}
+                          aria-label={`Koreksi ${item.no_pemakaian}`}
+                          className="p-2 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 border border-slate-200/60 shadow-xs transition"
+                          title="Koreksi / Edit Data Pemakaian"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -149,6 +179,7 @@ export default function RiwayatPakaiView({ riwayatPakai, onRefresh, onNavigate }
         onClose={() => setSelectedItemForEdit(null)}
         data={selectedItemForEdit}
         type="pemakaian"
+        periodeTanamList={periodeTanamList}
         onRefresh={onRefresh}
       />
     </div>

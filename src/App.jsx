@@ -1,11 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   getCatalogPupuk, 
+  getKategoriList,
   getStokGudang, 
   getPupukTersedia,
   getRiwayatBeli, 
   getRiwayatPemakaian, 
-  getRekapAnalisisLahan 
+  getRekapAnalisisLahan,
+  getMasterLahan,
+  getMasterTanaman,
+  getPeriodeTanam,
+  getMasterSupplier,
+  getJadwalPemupukan
 } from './services/pupukService';
 
 // Komponen Antarmuka Hasil Konversi Desain Figma & Penyempurnaan Sistem
@@ -17,6 +23,7 @@ import PemakaianView from './components/PemakaianView';
 import RiwayatBeliView from './components/RiwayatBeliView';
 import RiwayatPakaiView from './components/RiwayatPakaiView';
 import LaporanAnalisisView from './components/LaporanAnalisisView';
+import ManajemenLahanView from './components/ManajemenLahanView';
 
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 
@@ -28,42 +35,75 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [katalog, setKatalog] = useState([]);
+  const [kategoriList, setKategoriList] = useState([]);
   const [stok, setStok] = useState([]);
   const [stokTersedia, setStokTersedia] = useState([]);
   const [riwayatBeli, setRiwayatBeli] = useState([]);
   const [riwayatPakai, setRiwayatPakai] = useState([]);
   const [rekapLahan, setRekapLahan] = useState([]);
+  const [lahanList, setLahanList] = useState([]);
+  const [tanamanList, setTanamanList] = useState([]);
+  const [periodeTanamList, setPeriodeTanamList] = useState([]);
+  const [supplierList, setSupplierList] = useState([]);
+  const [jadwalList, setJadwalList] = useState([]);
+  const loadRequestIdRef = useRef(0);
 
-  // Fungsi Fetch Seluruh Data dari Supabase
-  const loadAllData = async () => {
-    setLoading(true);
-    setErrorMsg('');
+  // Fungsi Fetch Seluruh Data dari Supabase (Anti-Race & Parsial Tolerant)
+  const runDatasetFetch = async (requestId) => {
+    const datasetFetchers = [
+      { label: 'Katalog Pupuk', run: getCatalogPupuk, apply: setKatalog },
+      { label: 'Kategori Pupuk', run: getKategoriList, apply: setKategoriList },
+      { label: 'Stok Gudang', run: getStokGudang, apply: setStok },
+      { label: 'Stok Tersedia', run: getPupukTersedia, apply: setStokTersedia },
+      { label: 'Riwayat Pembelian', run: getRiwayatBeli, apply: setRiwayatBeli },
+      { label: 'Riwayat Pemakaian', run: getRiwayatPemakaian, apply: setRiwayatPakai },
+      { label: 'Analisis Lahan', run: getRekapAnalisisLahan, apply: setRekapLahan },
+      { label: 'Master Lahan', run: getMasterLahan, apply: setLahanList },
+      { label: 'Master Tanaman', run: getMasterTanaman, apply: setTanamanList },
+      { label: 'Periode Tanam', run: getPeriodeTanam, apply: setPeriodeTanamList },
+      { label: 'Master Supplier', run: getMasterSupplier, apply: setSupplierList },
+      { label: 'Jadwal Pemupukan', run: getJadwalPemupukan, apply: setJadwalList },
+    ];
+
     try {
-      const [katalogRes, stokRes, tersediaRes, beliRes, pakaiRes, lahanRes] = await Promise.all([
-        getCatalogPupuk(),
-        getStokGudang(),
-        getPupukTersedia(),
-        getRiwayatBeli(),
-        getRiwayatPemakaian(),
-        getRekapAnalisisLahan()
-      ]);
+      const results = await Promise.allSettled(datasetFetchers.map((item) => item.run()));
 
-      setKatalog(katalogRes || []);
-      setStok(stokRes || []);
-      setStokTersedia(tersediaRes || []);
-      setRiwayatBeli(beliRes || []);
-      setRiwayatPakai(pakaiRes || []);
-      setRekapLahan(lahanRes || []);
-    } catch (err) {
-      console.error('Error load Supabase data:', err);
-      setErrorMsg(err.message || 'Gagal memuat data dari Supabase. Pastikan koneksi internet dan .env aktif.');
+      // Abaikan respons lama jika sudah ada pemanggilan refresh yang lebih baru
+      if (requestId !== loadRequestIdRef.current) return;
+
+      const failedMessages = [];
+      results.forEach((result, idx) => {
+        const { label, apply } = datasetFetchers[idx];
+        if (result.status === 'fulfilled') {
+          apply(result.value || []);
+        } else {
+          console.error(`Error load ${label}:`, result.reason);
+          failedMessages.push(`${label}: ${result.reason?.message || 'Gagal memuat data'}`);
+        }
+      });
+
+      if (failedMessages.length > 0) {
+        setErrorMsg(
+          `Sebagian data gagal dimuat (${failedMessages.length}/${datasetFetchers.length}): ${failedMessages.join(' | ')}`
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
+  const loadAllData = async () => {
+    const requestId = ++loadRequestIdRef.current;
+    setLoading(true);
+    setErrorMsg('');
+    await runDatasetFetch(requestId);
+  };
+
   useEffect(() => {
-    loadAllData();
+    const requestId = ++loadRequestIdRef.current;
+    void runDatasetFetch(requestId);
   }, []);
 
   // Filter Pupuk yang Berstatus Kritis / Habis (Untuk Alert Badge TopBar)
@@ -78,6 +118,7 @@ export default function App() {
       case 'riwayat-beli': return 'RIWAYAT PEMBELIAN';
       case 'riwayat-pakai': return 'RIWAYAT PEMAKAIAN LAHAN';
       case 'laporan': return 'LAPORAN & ANALISIS EFISIENSI';
+      case 'lahan': return 'MANAJEMEN BLOK & LAHAN';
       default: return 'PUPUKLOG';
     }
   };
@@ -122,6 +163,8 @@ export default function App() {
               {activeMenu === 'dashboard' && (
                 <DashboardView 
                   stok={stok} 
+                  jadwalList={jadwalList}
+                  onRefresh={loadAllData}
                   onNavigate={setActiveMenu} 
                 />
               )}
@@ -129,6 +172,8 @@ export default function App() {
               {activeMenu === 'beli' && (
                 <BeliPupukView 
                   katalog={katalog} 
+                  kategoriList={kategoriList}
+                  supplierList={supplierList}
                   onRefresh={loadAllData} 
                   onNavigate={setActiveMenu} 
                 />
@@ -137,6 +182,9 @@ export default function App() {
               {activeMenu === 'pemakaian' && (
                 <PemakaianView 
                   stokTersedia={stokTersedia} 
+                  periodeTanamList={periodeTanamList}
+                  lahanList={lahanList}
+                  tanamanList={tanamanList}
                   onRefresh={loadAllData} 
                   onNavigate={setActiveMenu} 
                 />
@@ -145,6 +193,7 @@ export default function App() {
               {activeMenu === 'riwayat-beli' && (
                 <RiwayatBeliView 
                   riwayatBeli={riwayatBeli} 
+                  supplierList={supplierList}
                   onRefresh={loadAllData} 
                   onNavigate={setActiveMenu} 
                 />
@@ -153,6 +202,7 @@ export default function App() {
               {activeMenu === 'riwayat-pakai' && (
                 <RiwayatPakaiView 
                   riwayatPakai={riwayatPakai} 
+                  periodeTanamList={periodeTanamList}
                   onRefresh={loadAllData} 
                   onNavigate={setActiveMenu} 
                 />
@@ -164,6 +214,22 @@ export default function App() {
                   stok={stok} 
                   riwayatBeli={riwayatBeli} 
                   riwayatPakai={riwayatPakai} 
+                  lahanList={lahanList}
+                  tanamanList={tanamanList}
+                  periodeTanamList={periodeTanamList}
+                  jadwalList={jadwalList}
+                />
+              )}
+
+              {activeMenu === 'lahan' && (
+                <ManajemenLahanView
+                  lahanList={lahanList}
+                  tanamanList={tanamanList}
+                  periodeTanamList={periodeTanamList}
+                  jadwalList={jadwalList}
+                  katalog={katalog}
+                  onRefresh={loadAllData}
+                  onNavigate={setActiveMenu}
                 />
               )}
             </>

@@ -1,9 +1,39 @@
 import React, { useState } from 'react';
-import { Search, AlertTriangle, ArrowUpRight, ArrowDownRight, Warehouse, ShoppingCart, Sprout } from 'lucide-react';
+import {
+  Search,
+  AlertTriangle,
+  ArrowUpRight,
+  Warehouse,
+  ShoppingCart,
+  Sprout,
+  Calendar,
+  CheckCircle2,
+} from 'lucide-react';
+import { updateJadwalPemupukan } from '../services/pupukService';
+import { formatTanggalId } from './lahan/lahanHelpers';
 
-export default function DashboardView({ stok, onNavigate }) {
+export default function DashboardView({ stok = [], jadwalList = [], onNavigate, onRefresh }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'AMAN' | 'KRITIS' | 'HABIS'
+  const [updatingJadwalId, setUpdatingJadwalId] = useState(null);
+  const [jadwalError, setJadwalError] = useState('');
+
+  const upcomingJadwal = jadwalList
+    .filter((j) => j.status === 'Direncanakan' || j.status === 'Tertunda')
+    .slice(0, 4);
+
+  const handleMarkJadwalSelesai = async (item) => {
+    setUpdatingJadwalId(item.id);
+    setJadwalError('');
+    try {
+      await updateJadwalPemupukan(item.id, { status: 'Selesai' });
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setJadwalError(err.message || 'Gagal memperbarui status jadwal pemupukan.');
+    } finally {
+      setUpdatingJadwalId(null);
+    }
+  };
 
   // Perhitungan KPI Sesuai Desain Figma:
   // 1. Total Stok (KG)
@@ -260,6 +290,7 @@ export default function DashboardView({ stok, onNavigate }) {
                     {/* AKSI CEPAT */}
                     <td className="py-4 px-4 text-center">
                       <button
+                        type="button"
                         onClick={() => onNavigate('beli')}
                         className="px-3 py-1.5 bg-slate-100 hover:bg-emerald-600 hover:text-white rounded-xl text-xs font-semibold text-slate-700 transition"
                       >
@@ -271,6 +302,91 @@ export default function DashboardView({ stok, onNavigate }) {
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* WIDGET JADWAL PEMUPUKAN TERDEKAT */}
+      <div className="bg-white/70 backdrop-blur-xl border border-white/50 rounded-2xl shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/40">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+              <Calendar className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Jadwal Pemupukan Mendatang</h3>
+              <p className="text-xs text-slate-500">
+                Rencana aplikasi pupuk agronomi yang masih berstatus Direncanakan atau Tertunda.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('lahan')}
+            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition shrink-0"
+          >
+            Kelola di Manajemen Lahan &rarr;
+          </button>
+        </div>
+
+        {jadwalError && (
+          <div className="mx-5 mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs">
+            {jadwalError}
+          </div>
+        )}
+
+        <div className="p-5">
+          {upcomingJadwal.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-4">
+              Tidak ada jadwal pemupukan aktif yang menunggu pelaksanaan.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {upcomingJadwal.map((j) => {
+                const unit = j.satuan_pupuk || 'kg';
+                return (
+                  <div
+                    key={j.id}
+                    className="p-4 rounded-xl bg-white/80 border border-slate-200/80 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-900">
+                          {j.kode_blok} — {j.jenis_tanaman}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            j.status === 'Tertunda'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-sky-100 text-sky-800'
+                          }`}
+                        >
+                          {j.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-1">
+                        {j.nama_pupuk_lengkap} •{' '}
+                        <strong className="text-emerald-700">
+                          {Number(j.target_dosis_kg).toLocaleString('id-ID')} {unit}
+                        </strong>
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Rencana: {formatTanggalId(j.tanggal_rencana)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={updatingJadwalId === j.id}
+                      onClick={() => handleMarkJadwalSelesai(j)}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-700 text-emerald-700 hover:text-white border border-emerald-200 text-[11px] font-bold transition flex items-center gap-1 shrink-0 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{updatingJadwalId === j.id ? '...' : 'Selesai'}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

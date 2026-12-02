@@ -6,20 +6,35 @@ import {
   Sprout, 
   Receipt, 
   ClipboardList,
+  MapPin,
   Leaf
 } from 'lucide-react';
 
 export default function Sidebar({ activeMenu, setActiveMenu, criticalCount }) {
-  const menuLaporan = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'laporan', label: 'Laporan & Analisis', icon: TrendingUp },
-  ];
-
-  const menuInventaris = [
-    { id: 'beli', label: 'Beli Pupuk', icon: ShoppingCart },
-    { id: 'pemakaian', label: 'Pemakaian Pupuk', icon: Sprout },
-    { id: 'riwayat-beli', label: 'Riwayat Pembelian', icon: Receipt },
-    { id: 'riwayat-pakai', label: 'Riwayat Pemakaian', icon: ClipboardList },
+  const menuGroups = [
+    {
+      title: 'Laporan & Analisis',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'laporan', label: 'Laporan & Analisis', icon: TrendingUp },
+      ],
+    },
+    {
+      title: 'Inventaris & Stok',
+      badgeCount: criticalCount,
+      items: [
+        { id: 'beli', label: 'Beli Pupuk', icon: ShoppingCart },
+        { id: 'pemakaian', label: 'Pemakaian Pupuk', icon: Sprout },
+        { id: 'riwayat-beli', label: 'Riwayat Pembelian', icon: Receipt },
+        { id: 'riwayat-pakai', label: 'Riwayat Pemakaian', icon: ClipboardList },
+      ],
+    },
+    {
+      title: 'Master & Agronomi',
+      items: [
+        { id: 'lahan', label: 'Manajemen Lahan', icon: MapPin },
+      ],
+    },
   ];
 
   return (
@@ -38,65 +53,42 @@ export default function Sidebar({ activeMenu, setActiveMenu, criticalCount }) {
           </div>
         </div>
 
-        {/* Grup Menu 1: Laporan & Analisis */}
-        <div className="mb-6">
-          <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-            Laporan & Analisis
-          </p>
-          <div className="space-y-1">
-            {menuLaporan.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeMenu === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveMenu(item.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    isActive
-                      ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/20'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Grup Menu 2: Inventaris & Stok */}
-        <div>
-          <div className="flex items-center justify-between px-3 mb-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Inventaris & Stok
-            </p>
-            {criticalCount > 0 && (
-              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded-full animate-pulse">
-                {criticalCount} Kritis
-              </span>
-            )}
-          </div>
-          <div className="space-y-1">
-            {menuInventaris.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeMenu === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveMenu(item.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    isActive
-                      ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/20'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="space-y-6">
+          {menuGroups.map((group) => (
+            <div key={group.title}>
+              <div className="flex items-center justify-between px-3 mb-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {group.title}
+                </p>
+                {group.badgeCount > 0 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded-full animate-pulse">
+                    {group.badgeCount} Kritis
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeMenu === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveMenu(item.id)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                        isActive
+                          ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/20'
+                          : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
